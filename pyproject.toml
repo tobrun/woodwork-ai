@@ -1,0 +1,41 @@
+[project]
+name = "woodwork-ai"
+version = "0.1.0"
+description = "Closet planning and CNC model generation with Claude, Blender and FreeCAD"
+readme = "README.md"
+requires-python = ">=3.11"
+# The core library is stdlib-only on purpose: the same modules are imported
+# inside Blender's and FreeCAD's bundled Python interpreters.
+dependencies = []
+
+[project.scripts]
+woodwork = "woodwork.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/woodwork"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "blender: needs a local Blender install (BLENDER_BIN)",
+    "freecad: needs a local FreeCAD install (FREECAD_CMD)",
+]
+
+[tool.ruff]
+line-length = 110
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# Line length is enforced by `ruff format`; long user-facing strings stay unbroken.
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["woodwork", "conftest"]

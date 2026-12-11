@@ -1,0 +1,20 @@
+# Generated output, rebuilt from spec.json / model.py at any time
+out/
+examples/*/out/
+projects/*/out/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Blender and FreeCAD backups
+*.blend1
+*.FCBak
+
+# OS
+.DS_Store
