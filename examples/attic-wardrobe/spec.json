@@ -1,0 +1,66 @@
+{
+  "name": "Attic wardrobe",
+  "width": 2300,
+  "depth": 560,
+  "ceiling": {
+    "profile": [[0, 2400], [900, 2400], [2300, 1300]],
+    "estimated": true
+  },
+  "top_clearance": 0,
+  "plinth": {"height": 80, "setback": 50},
+  "door_gap": 3,
+  "hinge_gap": 2,
+  "back_rebate": 8,
+  "sheet": {"length": 2800, "width": 2070},
+  "materials": {
+    "carcass": {"name": "18 chipboard, oak décor", "thickness": 18, "color": [0.50, 0.32, 0.17]},
+    "back": {"name": "8 HDF, oak décor", "thickness": 8, "color": [0.55, 0.38, 0.22]},
+    "fronts": {"name": "18 MDF, white matt", "thickness": 18, "color": [0.86, 0.86, 0.84]},
+    "drawer": {"name": "16 chipboard, white", "thickness": 16, "color": [0.90, 0.90, 0.88]}
+  },
+  "columns": [
+    {
+      "id": "A", "width": 800, "use": "Coats, dresses",
+      "interior": [
+        {"type": "shelf", "z": 2050, "fixed": true},
+        {"type": "rail", "z": 1980}
+      ],
+      "fronts": {"doors": 2, "hinges": ["L", "R"]}
+    },
+    {
+      "id": "B", "width": 600, "use": "Shirts, trousers",
+      "interior": [
+        {"type": "shelf", "z": 1880, "fixed": true},
+        {"type": "rail", "z": 1820},
+        {"type": "shelf", "z": 980, "fixed": true},
+        {"type": "rail", "z": 920}
+      ],
+      "fronts": {"doors": 1, "hinges": ["L"]}
+    },
+    {
+      "id": "C", "width": 500, "use": "Underwear, folded clothes",
+      "interior": [
+        {"type": "drawers", "count": 4, "top": 880},
+        {"type": "shelf", "z": 1200},
+        {"type": "shelf", "z": 1500}
+      ],
+      "fronts": {"doors": 1, "hinges": ["L"]}
+    },
+    {
+      "id": "D", "width": 400, "use": "Shoes, bags",
+      "interior": [
+        {"type": "shelf", "z": 300, "setback": 40},
+        {"type": "shelf", "z": 500, "setback": 40},
+        {"type": "shelf", "z": 700, "setback": 40},
+        {"type": "shelf", "z": 900, "setback": 40},
+        {"type": "shelf", "z": 1100, "setback": 40}
+      ],
+      "fronts": {"doors": 1, "hinges": ["L"]}
+    }
+  ],
+  "site_notes": [
+    "Hot and cold water points and a drain on the back wall at about 600 height: cap, move, or relocate the wardrobe.",
+    "A wall socket sits near the door frame: check whether it falls inside the footprint."
+  ],
+  "room": true
+}

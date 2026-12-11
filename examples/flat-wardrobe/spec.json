@@ -1,0 +1,31 @@
+{
+  "name": "Bedroom wardrobe",
+  "width": 1800,
+  "depth": 600,
+  "ceiling": {"profile": [[0, 2520], [1800, 2520]], "estimated": false},
+  "top_clearance": 20,
+  "plinth": {"height": 100, "setback": 50},
+  "back_rebate": 8,
+  "columns": [
+    {
+      "id": "A", "width": 900, "use": "Long and double hanging",
+      "interior": [
+        {"type": "shelf", "z": 2150, "fixed": true},
+        {"type": "rail", "z": 2080}
+      ],
+      "fronts": {"doors": 2, "hinges": ["L", "R"]}
+    },
+    {
+      "id": "B", "width": 900, "use": "Shelves and drawers",
+      "interior": [
+        {"type": "drawers", "count": 3, "top": 760},
+        {"type": "shelf", "z": 1100},
+        {"type": "shelf", "z": 1450},
+        {"type": "shelf", "z": 1800},
+        {"type": "shelf", "z": 2150, "fixed": true}
+      ],
+      "fronts": {"doors": 2, "hinges": ["L", "R"]}
+    }
+  ],
+  "room": true
+}
