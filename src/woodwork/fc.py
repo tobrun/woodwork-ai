@@ -14,8 +14,14 @@ Typical script (see .claude/skills/freecad-cnc/SKILL.md):
     top.drill(30, 30, d=8, depth=12, face="B", purpose="dowel")
     m.export("projects/bedside/out/cnc")
 
-Export writes: <name>.FCStd, assembly.step, assembly.stl/.obj (preview), one STEP and
-one DXF per panel in panels/, and manifest.json (parts, quantities, checks).
+Joints: `dowel(face_board, edge_board, world_point)` drills both halves of a dowel joint
+from one world point, so they always line up. `spread()` spaces positions along an edge.
+
+Export first runs `Model.check()` (holes that meet or overlap, boards that occupy the same
+space) and then writes: <name>.FCStd, assembly.step, assembly.stl/.obj (preview), one STEP
+and one DXF per panel in panels/, manifest.json (parts, quantities, checks) and panels.json
+(every panel with its frame, machining and world bounding box, plus `Model.meta`), which
+the room render (`woodwork fc-render`) and the building plan (`woodwork fc-plan`) read.
 """
 
 from __future__ import annotations
@@ -77,6 +83,19 @@ class Panel:
         us = [p[0] for p in self.outline]
         vs = [p[1] for p in self.outline]
         return max(us) - min(us), max(vs) - min(vs)
+
+    def bbox(self) -> tuple[Vec, Vec]:
+        """Exact world bounding box (lo, hi) of the machined board. Needs FreeCAD.
+
+        Use this, not `solid().BoundBox`: that one is loose around drilled holes.
+        """
+        bb = self.solid().optimalBoundingBox(False, False)
+        return (bb.XMin, bb.YMin, bb.ZMin), (bb.XMax, bb.YMax, bb.ZMax)
+
+    def local(self, pt: Vec) -> Vec:
+        """World point -> (u, v, w) in this panel's frame."""
+        rel = [a - b for a, b in zip(pt, self.origin, strict=True)]
+        return tuple(sum(r * c for r, c in zip(rel, axis, strict=True)) for axis in (self.U, self.V, self.N))
 
     # --- machining -----------------------------------------------------------------
     def drill(
@@ -201,11 +220,132 @@ class Panel:
         return out
 
 
+def spread(start: float, end: float, n: int, inset: float) -> list[float]:
+    """n positions from start to end, the outer two `inset` from the ends."""
+    if n == 1:
+        return [(start + end) / 2]
+    step = (end - start - 2 * inset) / (n - 1)
+    return [start + inset + i * step for i in range(n)]
+
+
+def dowel(
+    face_board: Panel,
+    edge_board: Panel,
+    pt: Vec,
+    d: float = 8.0,
+    face_depth: float = 12.0,
+    edge_depth: float = 25.0,
+    purpose: str = "dowel",
+) -> None:
+    """One dowel at world point `pt` on the joint plane: a face hole in one board, an edge hole in the other.
+
+    `pt` must lie on a face of `face_board` and in the middle of a straight outer edge of
+    `edge_board` (an edge on its bounding rectangle). Anything else raises, so a joint that
+    does not line up is caught when the script runs.
+    """
+    u, v, w = face_board.local(pt)
+    if abs(w) < 1e-6:
+        face = "B"
+    elif abs(w - face_board.thickness) < 1e-6:
+        face = "A"
+    else:
+        raise ValueError(f"{face_board.name}: {pt} is not on a face")
+    face_board.drill(u, v, d, face_depth, face=face, purpose=purpose)
+
+    eu, ev, ew = edge_board.local(pt)
+    if abs(ew - edge_board.thickness / 2) > 1e-6:
+        raise ValueError(f"{edge_board.name}: {pt} is not in the middle of the edge")
+    us = [p[0] for p in edge_board.outline]
+    vs = [p[1] for p in edge_board.outline]
+    for at, direction in (
+        (abs(eu - min(us)), (1, 0)),
+        (abs(eu - max(us)), (-1, 0)),
+        (abs(ev - min(vs)), (0, 1)),
+        (abs(ev - max(vs)), (0, -1)),
+    ):
+        if at < 1e-6:
+            edge_board.edge_drill(eu, ev, direction, d, edge_depth, purpose=purpose)
+            return
+    raise ValueError(f"{edge_board.name}: {pt} is not on an edge")
+
+
 class Model:
     def __init__(self, name: str):
         self.name = name
         self.panels: list[Panel] = []
         self.hardware: list[dict[str, Any]] = []
+        self.meta: dict[str, Any] = {}  # free-form, written to panels.json: dims for the plan, the room scene
+        self.keep_clear: list[dict[str, Any]] = []  # spaces no board may enter, see keep_clear_box/_cylinder
+
+    def keep_clear_box(self, label: str, lo: Vec, hi: Vec) -> None:
+        """No board may enter the world box lo..hi: a switch, a socket, a window reveal, a door swing."""
+        self.keep_clear.append({"label": label, "kind": "box", "lo": tuple(lo), "hi": tuple(hi)})
+
+    def keep_clear_cylinder(self, label: str, base: Vec, direction: Vec, r: float, length: float) -> None:
+        """No board may enter this cylinder: a pipe stub with its fitting, a light point, a drain."""
+        self.keep_clear.append(
+            {
+                "label": label,
+                "kind": "cylinder",
+                "base": tuple(base),
+                "direction": tuple(direction),
+                "r": r,
+                "length": length,
+            }
+        )
+
+    # --- checks ---------------------------------------------------------------------
+    def machining_problems(self) -> list[str]:
+        """Holes that would meet through a board or overlap on one face. Pure Python."""
+        out = []
+        for p in self.panels:
+            holes = [o for o in p.ops if o.kind == "hole"]
+            for i, a in enumerate(holes):
+                for b in holes[i + 1 :]:
+                    apart = math.hypot(a.u - b.u, a.v - b.v)
+                    where = (
+                        f"{p.name}: ({a.u:.0f}, {a.v:.0f}) {a.purpose} / ({b.u:.0f}, {b.v:.0f}) {b.purpose}"
+                    )
+                    if a.face == b.face or a.through or b.through:
+                        if apart < (a.d + b.d) / 2 + 2:
+                            out.append(f"holes overlap on {where}")
+                    elif apart < (a.d + b.d) / 2 + 2 and a.depth + b.depth > p.thickness - 2:
+                        out.append(f"opposite holes meet in {where}")
+        return out
+
+    def overlap_problems(self, tolerance_mm3: float = 5.0) -> list[str]:
+        """Boards that occupy the same space. Needs FreeCAD."""
+        out = []
+        solids = [(p, p.solid()) for p in self.panels]
+        for i, (pa, sa) in enumerate(solids):
+            for pb, sb in solids[i + 1 :]:
+                if not sa.BoundBox.intersect(sb.BoundBox):
+                    continue
+                vol = sa.common(sb).Volume
+                if vol > tolerance_mm3:
+                    out.append(f"{pa.name} and {pb.name} overlap by {vol:.0f} mm3")
+        if self.keep_clear:
+            import FreeCAD as App
+            import Part
+
+            for k in self.keep_clear:
+                if k["kind"] == "box":
+                    size = [b - a for a, b in zip(k["lo"], k["hi"], strict=True)]
+                    zone = Part.makeBox(*size, App.Vector(*k["lo"]))
+                else:
+                    zone = Part.makeCylinder(
+                        k["r"], k["length"], App.Vector(*k["base"]), App.Vector(*k["direction"])
+                    )
+                for p, s in solids:
+                    if s.BoundBox.intersect(zone.BoundBox) and s.common(zone).Volume > 1.0:
+                        out.append(f"{p.name} is in the way of {k['label']}")
+        return out
+
+    def check(self, overlap_tolerance: float = 5.0) -> None:
+        """Raise when the model cannot be built as drawn. `export` calls this first."""
+        problems = self.machining_problems() + self.overlap_problems(overlap_tolerance)
+        if problems:
+            raise ValueError("model check failed:\n  " + "\n  ".join(problems))
 
     def panel(
         self,
@@ -238,11 +378,15 @@ class Model:
         self.panels.append(panel)
         return panel
 
-    def export(self, out_dir: str, stl: bool = True) -> dict[str, Any]:
+    def export(
+        self, out_dir: str, stl: bool = True, check: bool = True, overlap_tolerance: float = 5.0
+    ) -> dict[str, Any]:
         import FreeCAD as App
         import Import
         import Mesh
 
+        if check:
+            self.check(overlap_tolerance)
         panels_dir = os.path.join(out_dir, "panels")
         os.makedirs(panels_dir, exist_ok=True)
         for stale in glob.glob(os.path.join(panels_dir, "*.step")) + glob.glob(
@@ -252,6 +396,7 @@ class Model:
         doc = App.newDocument(_slug(self.name) or "Model")
         groups: dict[str, Any] = {}
         objs, manifest = [], {"name": self.name, "units": "mm", "panels": [], "checks": []}
+        detail = []
         for p in self.panels:
             shape = p.solid()
             grp_name = p.material
@@ -270,6 +415,27 @@ class Model:
             with open(dxf, "w") as fh:
                 fh.write(part_dxf(p))
             ok = shape.isValid() and len(shape.Solids) == 1
+            # The plain BoundBox is loose around drilled holes; the optimal one is exact.
+            bb = shape.optimalBoundingBox(False, False)
+            detail.append(
+                {
+                    "name": p.name,
+                    "cut_id": p.cut_id,
+                    "material": p.material,
+                    "thickness": p.thickness,
+                    "outline": p.outline,
+                    "origin": p.origin,
+                    "U": p.U,
+                    "V": p.V,
+                    "N": p.N,
+                    "world_profile": p.world_profile,
+                    "ops": [o.as_dict() for o in p.ops],
+                    "notes": p.notes,
+                    "bbox": [[bb.XMin, bb.YMin, bb.ZMin], [bb.XMax, bb.YMax, bb.ZMax]],
+                    "dxf": os.path.relpath(dxf, out_dir),
+                    "step": os.path.relpath(step, out_dir),
+                }
+            )
             if not ok:
                 manifest["checks"].append(f"{obj.Label}: solid is not valid or not a single piece")
             manifest["panels"].append(
@@ -311,5 +477,18 @@ class Model:
         )
         with open(os.path.join(out_dir, "manifest.json"), "w") as fh:
             json.dump(manifest, fh, indent=2)
+        with open(os.path.join(out_dir, "panels.json"), "w") as fh:
+            json.dump(
+                {
+                    "name": self.name,
+                    "units": "mm",
+                    "meta": self.meta,
+                    "keep_clear": self.keep_clear,
+                    "hardware": self.hardware,
+                    "panels": detail,
+                },
+                fh,
+                indent=1,
+            )
         App.closeDocument(doc.Name)
         return manifest

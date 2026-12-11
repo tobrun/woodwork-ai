@@ -65,7 +65,8 @@ def build(parts_json: str, out_dir: str) -> dict:
             )
         model.add(panel)
     model.hardware = [{k: h[k] for k in ("name", "spec", "where", "qty")} for h in data["hardware"]]
-    return model.export(out_dir)
+    # Mitred tops are rounded to 0.01 mm in parts.json, which leaves slivers of a few mm3 against the back.
+    return model.export(out_dir, overlap_tolerance=200.0)
 
 
 def _report(result: dict) -> None:

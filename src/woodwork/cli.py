@@ -146,6 +146,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("fc", help="run a FreeCAD script (freecadcmd) with woodwork importable")
     p.add_argument("script", type=Path)
     p.add_argument("-o", "--out", required=True, help="output folder, passed as WOODWORK_OUT")
+    p = sub.add_parser(
+        "fc-render", help="render a free-form model in its room (Model.meta['scene']) with Blender"
+    )
+    p.add_argument("out", type=Path, help="output folder of the model (holds panels.json and assembly.obj)")
+    p.add_argument("--samples", type=int, default=96, help="Cycles samples; 24 is enough for a quick look")
+    p = sub.add_parser("fc-plan", help="write the building plan and panel sheets of a free-form model")
+    p.add_argument("out", type=Path, help="output folder of the model (holds panels.json)")
+    p.add_argument("--rev", default="A", help="plan revision letter")
     p = sub.add_parser("preview", help="render a FreeCAD assembly (.obj or .stl) to PNG with Blender")
     p.add_argument("stl", type=Path, metavar="mesh")
     p.add_argument("png", type=Path)
@@ -163,7 +171,30 @@ def main(argv: list[str] | None = None) -> int:
             )
             sys.stdout.write("\n".join(line for line in proc.stdout.splitlines() if _user_line(line)) + "\n")
             sys.stderr.write(proc.stderr)
-            return proc.returncode
+            # freecadcmd exits 0 even when the script raised; the output folder is then stale.
+            failed = "Exception while processing file" in proc.stdout + proc.stderr
+            return 1 if failed else proc.returncode
+        if args.cmd == "fc-render":
+            r = _run_tool(
+                [
+                    BLENDER,
+                    "-b",
+                    "--factory-startup",
+                    "-P",
+                    str(PKG / "blender_scene.py"),
+                    "--",
+                    str(args.out.resolve()),
+                ],
+                env={"WOODWORK_SAMPLES": str(args.samples)},
+            )
+            print(f"  renders: {', '.join(r['renders'])}\n  blender: {r['blend']}")
+            return 0
+        if args.cmd == "fc-plan":
+            from .plan import freeform
+
+            model = freeform.load(args.out.resolve())
+            print(f"  plan: {freeform.write(model, *freeform.render(model, args.rev))}")
+            return 0
         if args.cmd == "preview":
             r = _run_tool(
                 [

@@ -84,3 +84,35 @@ def test_freecad_free_form_model(tmp_path):
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["panels"] and all(p["valid"] for p in manifest["panels"])
     assert all((out / p["dxf"]).exists() and (out / p["step"]).exists() for p in manifest["panels"])
+    detail = json.loads((out / "panels.json").read_text())
+    assert [p["name"] for p in detail["panels"]] == [p["name"] for p in manifest["panels"]]
+    back = next(p for p in detail["panels"] if p["name"] == "Back")
+    assert back["bbox"][0][1] == pytest.approx(392) and back["bbox"][1][1] == pytest.approx(400)
+    # the building plan is generated from that folder
+    r = run_cli("fc-plan", str(out))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Bedside table" in (out / "plan" / "index.html").read_text()
+    assert (out / "plan" / "panels.html").exists()
+
+
+@pytest.mark.freecad
+@needs_freecad
+def test_freecad_model_checks_stop_the_export(tmp_path):
+    """Boards that overlap, a board in a keep-clear zone and a script error all fail the command."""
+    script = tmp_path / "model.py"
+    head = (
+        "import os, sys\nsys.path.insert(0, os.environ['WOODWORK_SRC'])\nfrom woodwork.fc import Model\n"
+        "m = Model('Bad')\nm.panel('A', 400, 300, 18, cut_id='A1')\n"
+    )
+    for body, message in (
+        ("m.panel('B', 400, 300, 18, origin=(0, 0, 10), cut_id='B1')\n", "A and B overlap"),
+        (
+            "m.keep_clear_cylinder('the waste', (200, 150, -50), (0, 0, 1), 20, 100)\n",
+            "A is in the way of the waste",
+        ),
+    ):
+        script.write_text(head + body + "m.export(os.environ['WOODWORK_OUT'])\n")
+        r = run_cli("fc", str(script), "-o", str(tmp_path / "out"))
+        assert r.returncode == 1, r.stdout + r.stderr
+        assert message in r.stdout + r.stderr
+        assert not (tmp_path / "out" / "manifest.json").exists()
