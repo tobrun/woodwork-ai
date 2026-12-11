@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{TITLE}}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: a drawing set. Title block, then numbered drawing sheets, then schedules (cut list, hardware). */
+:root {
+  --bg: #e9eeed; --sheet: #fbfcfc; --ink: #1b292d; --muted: #5a6a6f; --rule: #c6d0cf;
+  --dim: #1b5a99; --warn: #a8501b; --warn-bg: #f7ebe2; --err: #b3261e; --err-bg: #fbe9e7;
+  --oak: #d5b48b; --oak-adj: #e8d4b8; --oak-cut: #b98d5c; --back: #efe3d1; --door: #ffffff; --wall: #d3dad9;
+  --f-head: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1517; --sheet: #162023; --ink: #e2eae9; --muted: #92a3a6; --rule: #2b3a3d;
+    --dim: #7fb5ea; --warn: #e5915a; --warn-bg: #2b1f17; --err: #f2938b; --err-bg: #2d1715;
+    --oak: #7d5f3f; --oak-adj: #5a4630; --oak-cut: #9a7448; --back: #2a241c; --door: #233033; --wall: #263235;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1517; --sheet: #162023; --ink: #e2eae9; --muted: #92a3a6; --rule: #2b3a3d;
+  --dim: #7fb5ea; --warn: #e5915a; --warn-bg: #2b1f17; --err: #f2938b; --err-bg: #2d1715;
+  --oak: #7d5f3f; --oak-adj: #5a4630; --oak-cut: #9a7448; --back: #2a241c; --door: #233033; --wall: #263235;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--f-head); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 4.2vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 22px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+td.n, .tb dd { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.label { font-family: var(--f-head); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.tb { background: var(--sheet); border: 1.5px solid var(--ink); display: grid; grid-template-columns: 1.6fr 1fr; }
+.tb-main { padding: 22px 24px; display: grid; gap: 10px; border-right: 1.5px solid var(--ink); min-width: 0; }
+.tb-main p { color: var(--muted); }
+.tb dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.tb dl > div { padding: 10px 14px; border-bottom: 1px solid var(--rule); border-left: 1px solid var(--rule); display: grid; gap: 2px; min-width: 0; }
+.tb dl > div:nth-child(odd) { border-left: 0; }
+.tb dl > div.full { grid-column: 1 / -1; border-left: 0; }
+.tb dt { font-family: var(--f-head); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.tb dd { margin: 0; font-size: 14px; }
+.tb dd.st { color: var(--warn); font-family: var(--f-body); font-weight: 600; }
+@media (max-width: 760px) { .tb { grid-template-columns: 1fr; } .tb-main { border-right: 0; border-bottom: 1.5px solid var(--ink); } }
+nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--f-head); font-weight: 500; font-size: 15px; }
+nav a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); padding-bottom: 1px; }
+nav a:hover, nav a:focus-visible { border-color: var(--dim); color: var(--dim); }
+a:focus-visible { outline: 2px solid var(--dim); outline-offset: 3px; }
+.sheet { background: var(--sheet); border: 1px solid var(--rule); padding: 22px 24px 24px; display: grid; gap: 16px; min-width: 0; }
+.sheet-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; justify-content: space-between; border-bottom: 1.5px solid var(--ink); padding-bottom: 10px; }
+.sheet-head .dno { font-family: var(--f-num); font-size: 13px; color: var(--muted); }
+.lead { color: var(--muted); }
+.checks { background: var(--warn-bg); border: 1.5px solid var(--warn); padding: 20px 24px; display: grid; gap: 12px; }
+.checks h2 { color: var(--warn); }
+.checks.err { background: var(--err-bg); border-color: var(--err); }
+.checks.err h2 { color: var(--err); }
+.checks ol, .checks ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; max-width: 80ch; }
+.renders { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.renders figure { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.renders img { width: 100%; height: auto; display: block; border: 1px solid var(--rule); }
+figcaption { font-size: 13px; color: var(--muted); }
+@media (max-width: 700px) { .renders { grid-template-columns: 1fr; } }
+.tscroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th { font-family: var(--f-head); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+tr.grp th { font-family: var(--f-head); font-size: 15px; font-weight: 600; padding-top: 16px; border-bottom: 1px solid var(--ink); }
+td.n { text-align: right; white-space: nowrap; }
+td.id { font-family: var(--f-num); font-weight: 500; white-space: nowrap; }
+td.nt { color: var(--muted); min-width: 240px; }
+.cut td:nth-child(6), .cut td:nth-child(7) { white-space: nowrap; }
+.dscroll { overflow-x: auto; }
+svg { display: block; }
+svg * { vector-effect: non-scaling-stroke; }
+.dwg { width: 100%; min-width: 860px; height: auto; }
+.dwg.narrow { width: 100%; max-width: 560px; min-width: 440px; }
+.ln { stroke: var(--ink); stroke-width: 1; }
+.outl { fill: none; stroke: var(--ink); stroke-width: .8; }
+.carc { fill: var(--oak); stroke: var(--ink); stroke-width: .8; }
+.carc.adj { fill: var(--oak-adj); stroke-dasharray: 5 3; }
+.cut { fill: var(--oak-cut); stroke: var(--ink); stroke-width: .9; }
+.cutdoor, .door, .plinth, .drw { fill: var(--door); stroke: var(--ink); stroke-width: 1.1; }
+.drw { stroke-width: .8; }
+.back { fill: var(--back); stroke: none; }
+.wall { fill: var(--wall); stroke: none; }
+.swing { stroke: var(--muted); stroke-width: .8; stroke-dasharray: 7 5; fill: none; }
+.hdl { fill: var(--ink); stroke: none; }
+.rail { fill: var(--muted); stroke: var(--ink); stroke-width: .6; }
+.cup { fill: none; stroke: var(--dim); stroke-width: 1; }
+.ceil { fill: none; stroke: var(--warn); stroke-width: 1.4; stroke-dasharray: 12 6; }
+.floor { stroke: var(--ink); stroke-width: 1.6; }
+.dm { stroke: var(--dim); stroke-width: .7; }
+.dm.ex { stroke-width: .45; }
+.dm.tk { stroke-width: 1.5; }
+.dt { fill: var(--dim); font-family: var(--f-num); font-size: 34px; font-weight: 500; }
+.tag { fill: var(--muted); font-family: var(--f-head); font-size: 44px; font-weight: 600; letter-spacing: .04em; }
+.tag.sm { font-size: 30px; }
+.lvl { fill: var(--ink); font-family: var(--f-num); font-size: 25px; }
+.zone { fill: var(--ink); font-family: var(--f-head); font-size: 32px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.zone.sm { font-size: 26px; }
+.note { fill: var(--warn); font-family: var(--f-body); font-style: italic; font-size: 28px; }
+.part .dt { font-size: 64px; }
+.part { height: auto; max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 22px; height: 12px; border: 1px solid var(--ink); display: inline-block; }
+.sw.oak { background: var(--oak); } .sw.adj { background: var(--oak-adj); border-style: dashed; }
+.sw.door { background: var(--door); } .sw.back { background: var(--back); }
+.sw.line { border: 0; border-top: 2px dashed var(--warn); height: 0; }
+.sw.dim { border: 0; border-top: 1.5px solid var(--dim); height: 0; }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; align-items: end; }
+.parts figure { margin: 0; display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.parts figcaption b { font-family: var(--f-num); color: var(--ink); font-weight: 500; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+ol.notes { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 75ch; }
+.qty { display: flex; flex-wrap: wrap; gap: 12px 34px; padding-top: 4px; }
+.qty div { display: grid; }
+.qty .v { font-family: var(--f-num); font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="tb">
+  <div class="tb-main">
+    <span class="label">Building plan · built-in wardrobe</span>
+    <h1>{{NAME}}</h1>
+    <p>{{INTRO}}</p>
+  </div>
+  <dl>
+    <div><dt>Overall</dt><dd>{{OVERALL}}</dd></div>
+    <div><dt>Height</dt><dd>{{HEIGHT}}</dd></div>
+    <div><dt>Units</dt><dd>mm</dd></div>
+    <div><dt>Scale</dt><dd>NTS, use dims</dd></div>
+    <div><dt>Date</dt><dd>{{DATE}}</dd></div>
+    <div><dt>Revision</dt><dd>{{REV}}</dd></div>
+    <div class="full"><dt>Status</dt><dd class="st">{{STATUS}}</dd></div>
+  </dl>
+</header>
+
+<nav aria-label="Sections">
+  <a href="#site">Site checks</a><a href="#overview">Overview</a><a href="#d01">01 Front</a><a href="#d02">02 Interior</a><a href="#d03">03 Section</a>{{NAV_PARTS}}<a href="#cutlist">Cut list</a><a href="#hardware">Hardware</a><a href="#notes">Construction notes</a>
+</nav>
+
+{{FINDINGS}}
+
+<section class="checks" id="site">
+  <h2>Check on site before cutting</h2>
+  <ol>{{SITE_CHECKS}}</ol>
+</section>
+
+<section class="sheet" id="overview">
+  <div class="sheet-head"><h2>Overview</h2><span class="dno">{{OVERVIEW_TAG}}</span></div>
+  {{RENDERS}}
+  <div class="tscroll">
+    <table>
+      <thead><tr><th>Column</th><th>Width c/c</th><th>Inner width</th><th>Use</th><th>Layout</th></tr></thead>
+      <tbody>{{COLUMN_ROWS}}</tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sheet" id="d01">
+  <div class="sheet-head"><h2>Front elevation, fronts closed</h2><span class="dno">Drawing 01</span></div>
+  <p class="lead">Fronts lay over the carcass with {{GAP}} gaps. The dashed triangle on each door points to its hinge side.{{SLOPE_HINGE_NOTE}}</p>
+  <div class="dscroll">{{ELEV_CLOSED}}</div>
+  <div class="legend"><span><i class="sw door"></i>Front, {{FRONT_MAT}}</span><span><i class="sw line"></i>Ceiling line{{CEIL_EST}}</span><span><i class="sw dim"></i>Dimension</span></div>
+</section>
+
+<section class="sheet" id="d02">
+  <div class="sheet-head"><h2>Front elevation, fronts removed</h2><span class="dno">Drawing 02</span></div>
+  <p class="lead">Inner widths are between panel faces. Each ▽ value is the height of a shelf's top face above the floor. Adjustable shelves (dashed) sit on 5 mm pins in 32 mm hole rows.</p>
+  <div class="dscroll">{{ELEV_OPEN}}</div>
+  <div class="legend"><span><i class="sw oak"></i>Carcass and fixed shelf, {{CARCASS_MAT}}</span><span><i class="sw adj"></i>Adjustable shelf</span><span><i class="sw back"></i>Back, {{BACK_MAT}}</span><span><i class="sw door"></i>Drawer box, plinth</span></div>
+</section>
+
+<section class="sheet" id="d03">
+  <div class="sheet-head"><h2>Section through column {{SECTION_COL}}</h2><span class="dno">Drawing 03</span></div>
+  <div class="two">
+    <div class="dscroll">{{SECTION}}</div>
+    <div style="display:grid;gap:14px">
+      <p class="lead">This section shows the full depth build-up. Every column uses the same depth.</p>
+      <div class="tscroll"><table>
+        <thead><tr><th>Layer, front to back</th><th>mm</th></tr></thead>
+        <tbody>{{DEPTH_ROWS}}</tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+{{PARTS_SHEET}}
+
+<section class="sheet" id="cutlist">
+  <div class="sheet-head"><h2>Cut list</h2><span class="dno">Finished sizes</span></div>
+  <p class="lead">Fronts and backs are listed as height × width. Other boards are listed as length × width, with length along the grain. Shaped parts show their long and short edge. Every part has a CNC file named after its ID. The <a href="panels.html">panel machining sheets</a> show the drilling for each panel.</p>
+  <div class="tscroll">
+    <table class="cut">
+      <thead><tr><th>ID</th><th>Part</th><th>Qty</th><th>Length</th><th>Width</th><th>Material</th><th>Edge</th><th>Notes</th></tr></thead>
+      <tbody>{{CUT_ROWS}}</tbody>
+    </table>
+  </div>
+  <div class="qty">{{QTY}}</div>
+  <p class="lead">Sheet counts assume {{SHEET}} boards plus 30% waste. Edge band lengths include 15% extra.</p>
+</section>
+
+<section class="sheet" id="hardware">
+  <div class="sheet-head"><h2>Hardware</h2><span class="dno">Schedule</span></div>
+  <div class="tscroll"><table>
+    <thead><tr><th>Item</th><th>Qty</th><th>Spec</th><th>Where</th></tr></thead>
+    <tbody>{{HW_ROWS}}</tbody>
+  </table></div>
+</section>
+
+<section class="sheet" id="notes">
+  <div class="sheet-head"><h2>Construction notes</h2><span class="dno">Assembly</span></div>
+  <ol class="notes">{{NOTES}}</ol>
+</section>
+
+</div>
+</body>
+</html>
