@@ -7,7 +7,7 @@ The same conventions are used by the closet engine (`woodwork.parts`) and by fre
 
 - Millimetres.
 - Closets: x runs along the wall from left to right, seen from the room. y = 0 is the wall and y is negative into the room, so fronts face -y. z is up from the finished floor.
-- Free-form models (`woodwork.fc`) pick their own world frame; the examples use x right, y away from the viewer, z up.
+- Free-form models (`woodwork.fc`) should use the same frame, with fronts facing -y: the preview, the room render and the plan's front view look along +y. See `docs/freeform-models.md`.
 
 ## Board frame
 

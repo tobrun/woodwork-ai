@@ -5,7 +5,9 @@ A workspace where Claude designs furniture together with a human and turns it in
 There are two workflows, each with a skill:
 
 - **closet-planner** (`.claude/skills/closet-planner`): photo + measurements → closet spec → live 3D model in Blender (Blender MCP) → feedback loop with the user → carpenter's HTML building plan + CNC files.
-- **freecad-cnc** (`.claude/skills/freecad-cnc`): a natural-language description of any panel-based piece → a FreeCAD script → machined 3D panels (STEP, DXF, FCStd) for the CNC machine.
+- **freecad-cnc** (`.claude/skills/freecad-cnc`): any panel-based piece that is not a plain closet (vanity, mirror cabinet, desk, wall-hung unit, jig) → a FreeCAD script (`model.py`) → checks against the room → room render → feedback loop → building plan + machined 3D panels (STEP, DXF, FCStd).
+
+Pick the workflow by what the piece is, not by which skill was invoked: the closet spec only describes floor-standing closets on a plinth.
 
 ## Architecture
 
@@ -21,7 +23,9 @@ spec.json ──► woodwork.parts.build_design() ──► Design (parts with m
 
 - `src/woodwork/` is **stdlib only** so the same code runs in system Python, Blender's Python and FreeCAD's Python. Never add a runtime dependency.
 - `blender_build.py`, `blender_preview.py` and `freecad_build.py` are standalone scripts that run *inside* those apps. They read `parts.json`, never the spec.
-- `fc.py` is the general FreeCAD panel API (`Model`, `Panel`) used both by `freecad_build.py` and by hand-written CNC scripts.
+- `fc.py` is the general FreeCAD panel API (`Model`, `Panel`, `dowel`, `spread`) used both by `freecad_build.py` and by hand-written `model.py` scripts. `Model.export` checks the model (holes that meet, boards that overlap, keep-clear zones) and writes `panels.json`, the interchange file of the free-form path.
+- `blender_scene.py` (room render) and `plan/freeform.py` (building plan) read `panels.json`. They know no design: the room, the props and the texts come from `Model.meta` in the model script, design-specific drawings from `projects/<p>/plan.py`. See `docs/freeform-models.md`.
+- Anything a second project would need goes into `src/woodwork/` with a test, not into a project script. Project scripts hold only what is specific to that piece.
 - All design knowledge lives in `parts.py` (construction) and `rules.py` (checks). Drawings only read the Design.
 
 ## Conventions
@@ -44,7 +48,9 @@ uv run woodwork plan     projects/<p>/spec.json --rev A  # plan/index.html + pla
 uv run woodwork cnc      projects/<p>/spec.json # FreeCAD: cnc/ (FCStd, STEP, DXF, STL, OBJ, manifest)
 uv run woodwork all      projects/<p>/spec.json # everything above
 uv run woodwork mcp-snippet projects/<p>/spec.json  # code to paste into mcp__blender__execute_blender_code
-uv run woodwork fc projects/<p>/model.py -o projects/<p>/out   # run a free-form FreeCAD script
+uv run woodwork fc projects/<p>/model.py -o projects/<p>/out   # run a free-form FreeCAD script (exit 1 when a check fails)
+uv run woodwork fc-render projects/<p>/out --samples 24        # room render from Model.meta["scene"]: out/renders/
+uv run woodwork fc-plan projects/<p>/out --rev A               # generic plan: out/plan/index.html + panels.html
 uv run woodwork preview projects/<p>/out/assembly.obj projects/<p>/out/preview.png
 ```
 
@@ -58,14 +64,16 @@ Each client job lives in `projects/<slug>/`:
 
 - `brief.md`: photo reference, measurements (marked measured or estimated), wishes, and a dated decision log of every feedback round.
 - `photo.jpg` (or similar): the source photo, if provided.
-- `spec.json` (closets) or `model.py` (free-form CNC pieces): the source of truth.
+- `spec.json` (closets) or `model.py` (free-form pieces): the source of truth. A free-form piece in a room may add `plan.py` for its dimensioned drawings.
 - `out/`: generated, never edited.
 
 `examples/` holds reference projects: `attic-wardrobe` (sloped ceiling, the original hand-made design), `flat-wardrobe` and `bedside-table` (a free-form `model.py`).
+`projects/badkamer-spiegelkast` is the reference for a free-form piece built into a room (site checks, room render, `plan.py`).
 
 ## Quality bar
 
-- Before showing a design to the user, `woodwork validate` must report no errors.
+- Before showing a design to the user, `woodwork validate` must report no errors (closets) or `woodwork fc` must exit 0 (free-form).
+- Rerun the model before rendering or planning: both read `out/`, and a stale folder shows the previous design.
 - Look at every render and every generated page yourself before presenting it (Read the image, screenshot the HTML with headless Chrome). Fix anything that looks off.
 - `uv run ruff check src tests examples && uv run ruff format --check src tests examples && uv run pytest` must pass. The Blender and FreeCAD integration tests skip when the apps are missing; run them when they are installed.
 - When changing construction logic, keep `tests/test_parts.py::test_attic_*` green: those numbers come from the design a carpenter reviewed. Change them only on purpose and say why.

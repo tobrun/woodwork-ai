@@ -11,18 +11,35 @@ Everything else (3D model, plan, cut list, CNC files) is generated from it.
 
 Read `docs/spec-reference.md` before writing a spec and `docs/design-rules.md` before arguing with a rule.
 
+## 0. Is it a closet?
+
+The spec describes a floor-standing closet on a plinth: columns between partitions, shelves, rails, drawers and doors, under a flat or sloped ceiling.
+Anything else is a free-form model, and the freecad-cnc skill has the full workflow for it (same intake, 3D, feedback loop and building plan):
+
+- a bathroom vanity, a mirror cabinet, anything wall-hung or with a worktop;
+- a desk, a sideboard, a TV unit, a bench, a bed;
+- a piece that has to dodge pipes, switches or a window inside its own volume;
+- a set of two pieces that belong together.
+
+Decide this before asking the user anything, and switch skills without making it the user's problem.
+Do not bend a spec into something it cannot express.
+
 ## 1. Intake
 
-1. Look at the photo carefully: wall length, ceiling shape (flat, one slope, knee wall, dormer), skirting boards, sockets, radiators, pipes, windows, door swing into the space.
+1. Look at every attached image and say what each one is.
+   If an attachment is clearly unrelated, or the user mentions a sketch you were not given, look for recent photos in `~/Downloads` before asking.
+   A hand sketch with dimensions beats a photo: read every number on it and note what each one measures.
+   Then study the room: wall length, ceiling shape (flat, one slope, knee wall, dormer), skirting boards, sockets, radiators, pipes, windows, door swing into the space.
 2. Collect measurements. You need at least:
    - the closet width (along the wall) and the depth;
    - the ceiling height at the left and right end, and for a slope where it starts (x) and the height at the low end;
    - obstacles with their position.
-3. Ask for missing essentials with AskUserQuestion, in one round.
+3. Ask for missing essentials with AskUserQuestion, in one round, with the recommended option first.
+   Answer in the user's language from here on; the spec, the code and the plan stay in English unless the user asks otherwise.
    If the user cannot measure now, estimate from the photo, say so, and set `"ceiling": {"estimated": true}`.
 4. Ask what will be stored (long coats, shirts, folded clothes, shoes, bags, bedding) unless the user already said.
    This drives the column layout.
-5. Create `projects/<slug>/`, copy the photo in, and write `brief.md` with: measurements (each marked measured or estimated), storage wishes, obstacles, and an empty "Decisions" log.
+5. Create `projects/<slug>/`, copy the photos in, and write `brief.md` with: measurements (each marked measured or estimated, and from which floor level and reference point), storage wishes, obstacles, and an empty "Decisions" log.
 
 ## 2. First design
 
@@ -80,9 +97,10 @@ Never jump to the plan before an explicit approval.
    Bump `--rev` for every version the carpenter receives.
 3. Review both pages yourself: screenshot them with headless Chrome and Read the images.
    ```bash
-   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu \
+   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --hide-scrollbars \
      --screenshot=/path/to/scratch/plan.png --window-size=1280,9000 file://$PWD/projects/<slug>/out/plan/index.html
    ```
+   A full page is too tall to read as one image: cut it into tiles of about 1900 px with `uv run --with pillow python` and Read every tile.
    Check that dimensions are legible and not overlapping, that every cut-list ID has a drawing, and that the findings block matches the spec.
 4. `uv run woodwork cnc projects/<slug>/spec.json` writes `out/cnc/`: an `.FCStd` with every panel, `panels/*.step` and `panels/*.dxf` per panel, the assembly as STEP, STL and OBJ, and `manifest.json`.
    The command fails if any solid is invalid.

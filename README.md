@@ -63,7 +63,7 @@ For a CNC piece, ask for example:
 
 > Make me a bedside table, 45 wide, 40 deep, 55 high, open front, one shelf, dowelled, with a cable hole in the back.
 
-The **freecad-cnc** skill writes `projects/<name>/model.py`, runs it in FreeCAD, checks the panels, shows you a preview and iterates.
+The **freecad-cnc** skill handles everything that is not a plain closet (a vanity, a mirror cabinet, a desk, a jig): it writes `projects/<name>/model.py`, runs it in FreeCAD, checks the panels against each other and against the room, renders the piece in its room, iterates with you and then writes the building plan and the CNC files.
 
 ## Command line
 
@@ -74,6 +74,8 @@ uv run woodwork validate examples/attic-wardrobe/spec.json
 uv run woodwork all      examples/attic-wardrobe/spec.json   # build, render, plan, cnc
 uv run woodwork fc       examples/bedside-table/model.py -o examples/bedside-table/out
 uv run woodwork preview  examples/bedside-table/out/assembly.obj examples/bedside-table/out/preview.png
+uv run woodwork fc-plan  examples/bedside-table/out --rev A      # building plan for a free-form model
+uv run woodwork fc-render projects/<name>/out                    # room render, needs Model.meta["scene"]
 uv run woodwork --help
 ```
 
@@ -90,6 +92,7 @@ The HTML plan, cut list and DXF files are drawn from the same data, so they alwa
 - [docs/spec-reference.md](docs/spec-reference.md): every field of a closet spec.
 - [docs/design-rules.md](docs/design-rules.md): the checks every design must pass.
 - [docs/cnc-conventions.md](docs/cnc-conventions.md): board frames, faces, machining and DXF layers.
+- [docs/freeform-models.md](docs/freeform-models.md): the `model.py` path: panel API, checks, room render and building plan.
 
 ## Examples
 
